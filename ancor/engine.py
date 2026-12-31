@@ -24,6 +24,8 @@ RSYNC_CANDIDATES = [
 ]
 RE_PROGRESS = re.compile(r"(\d+)%\s+(\S+/s)\s+(\d+:\d+:\d+)")
 RE_PROGRESS_TAIL = re.compile(r"\((?:xfr#\d+, )?(?:to|ir)-chk=\d+/\d+\)\s*$")
+RE_STATS = re.compile(r"^(Number of |Total |Literal data|Matched data|File list |sent [\d.,]+ bytes|total size is )")
+RE_BYTES = re.compile(r"^Total transferred file size: ([\d.,]+)")
 RE_MOUNT = re.compile(r"^(//|)(?:[^@\s]+@)?(\S+) on (/.+?) \((\w+)")
 
 # rsync exit codes Ancor understands
@@ -137,6 +139,15 @@ def eject(path):
     return r.returncode == 0, (r.stderr or r.stdout).strip()
 
 
+def on_ac_power():
+    """True on a desktop Mac or a MacBook plugged in. If unsure, True."""
+    try:
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return "Battery Power" not in out
+
+
 def open_full_disk_access():
     subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"])
 
@@ -213,7 +224,7 @@ def build_command(rsync, profile, run_stamp):
     src = profile["source"].rstrip(os.sep) + os.sep
     dst = profile["destination"].rstrip(os.sep) + os.sep
     cmd = [rsync, "-rlt", "--modify-window=2", "--no-inc-recursive",
-           "--info=progress2,name1,del1", f"--exclude=/{TRASH_DIR}/"]
+           "--info=progress2,name1,del1", "--stats", f"--exclude=/{TRASH_DIR}/"]
     mode = profile.get("deleted_mode", config.DELETED_SAFETY)
     trash_run = None
     if mode == config.DELETED_SAFETY:
@@ -247,6 +258,9 @@ class Runner:
         self.files = 0
         self.errors = 0
         self.denied = False
+        self.bytes = 0
+        self.error_lines = []
+        self.last_file = ""
 
     def start(self):
         self.proc = subprocess.Popen(self.cmd, stdout=subprocess.PIPE,
@@ -279,12 +293,21 @@ class Runner:
             return
         if RE_PROGRESS_TAIL.search(line):
             return
+        b = RE_BYTES.match(line)
+        if b:
+            self.bytes = int(re.sub(r"[.,]", "", b.group(1)))
+        if RE_STATS.match(line):
+            self.on_event("line", line)
+            return
         if line.startswith("rsync:") or line.startswith("rsync error"):
             self.errors += 1
+            if len(self.error_lines) < 5:
+                self.error_lines.append(line[:300])
             if "Operation not permitted" in line:
                 self.denied = True
         elif not line.endswith("/") and not line.startswith("deleting "):
             self.files += 1
+            self.last_file = line
         self.on_event("line", line)
 
     def _signal(self, sig):

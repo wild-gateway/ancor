@@ -65,6 +65,8 @@ def move_to_trash(path):
 class UninstallDialog(tk.Toplevel):
     def __init__(self, parent, on_done):
         super().__init__(parent)
+        from .ui import light
+        light(self)
         self.on_done = on_done
         self.title(t("un_title"))
         self.transient(parent)
@@ -108,6 +110,8 @@ class UninstallDialog(tk.Toplevel):
             return self.destroy()
         if not messagebox.askyesno(APP_NAME, t("un_confirm", n=len(chosen)), parent=self):
             return
+        from . import launchd
+        launchd.remove()          # the background job goes first, whatever else is chosen
         failed = [path for path in chosen if not move_to_trash(path)]
         if failed:
             messagebox.showwarning(APP_NAME, t("un_failed", paths="\n".join(failed)), parent=self)

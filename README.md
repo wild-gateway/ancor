@@ -12,8 +12,10 @@ Ancor copies a folder (for example a shared folder on your NAS) to another disk,
 - **Safety trash** — files deleted or changed at the source are not lost: the old copy is moved to a `.ancor-trash` folder on the backup disk and kept for 30 days (you choose how long).
 - **NAS recycle bin included** — files deleted by mistake on the NAS are saved too (you can turn it off).
 - **Network shares** — Ancor connects your NAS share by itself when needed (password from the macOS Keychain).
-- **Pause, resume, stop** — and it picks up where it left off next time.
-- **Progress, history and notifications** — know when your last backup ran and how it went.
+- **Automatic backups** — every day, on chosen days, every few hours, once a month, or as soon as you plug in the disk. If the Mac was asleep it catches up when it wakes; if the disk is missing it tries again every hour and tells you.
+- **Ancor doesn't need to stay open** — macOS starts the scheduled backups, even after a restart.
+- **Stop at any time** — the next run copies only what's missing.
+- **Statistics, history and notifications** — last and next backup, the last 30 days at a glance, space left on each disk, and a notification whenever a backup fails or is skipped.
 - **Built-in protection** — Ancor refuses to run if the source looks empty while the backup is full (e.g. a disconnected disk), and won't write to a disk that isn't plugged in.
 - **English and Italian**, following your macOS language.
 
@@ -21,7 +23,7 @@ Your backup is a plain folder: you can open it from Finder on any Mac, no app ne
 
 ## Install
 
-1. Download **Ancor-1.0.0.dmg** from the [releases page](https://github.com/wild-gateway/ancor/releases).
+1. Download **Ancor-1.1.0.dmg** from the [releases page](https://github.com/wild-gateway/ancor/releases).
 2. Open it and drag **Ancor** into **Applications**.
 3. Open Ancor from Applications or Spotlight.
 
@@ -54,11 +56,14 @@ Under the hood Ancor runs [rsync](https://rsync.samba.org) with safe options:
 
 Settings: `~/Library/Application Support/Ancor/` · Log: `~/Library/Logs/Ancor/ancor.log`
 
+**Scheduling.** A single background job (`~/Library/LaunchAgents/com.wildgateway.ancor.agent.plist`) starts `Ancor --agent` every 15 minutes, at login and whenever a disk is mounted; the agent decides which backups are due and runs them one at a time. The job is added when the first backup gets a schedule and removed when none is left (and by "Uninstall Ancor…"). Backups also run in that separate process when you press "Run now", so they keep going if you close the window.
+
+Run the tests with `python3 -m pytest tests -q`.
+
 ## Roadmap
 
 - Releases signed and notarized by Apple
 - Intel Mac build
-- Scheduled backups and "start when the disk is plugged in"
 - Menu bar icon
 - Restore assistant
 

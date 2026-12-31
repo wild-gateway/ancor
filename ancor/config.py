@@ -1,17 +1,24 @@
 """Profiles, preferences and history, stored as JSON in Application Support."""
 
+import contextlib
+import fcntl
 import json
 import os
 import uuid
 from datetime import datetime
 
+from . import schedule as sched
+
 DATA_DIR = os.path.expanduser("~/Library/Application Support/Ancor")
 PROFILES_FILE = os.path.join(DATA_DIR, "profiles.json")
 HISTORY_FILE = os.path.join(DATA_DIR, "history.json")
+STATE_FILE = os.path.join(DATA_DIR, "scheduler.json")    # what the scheduler already did
+STATUS_FILE = os.path.join(DATA_DIR, "status.json")      # the backup running right now
+LOCK_FILE = os.path.join(DATA_DIR, "run.lock")
 LOG_DIR = os.path.expanduser("~/Library/Logs/Ancor")
 LOG_FILE = os.path.join(LOG_DIR, "ancor.log")
 LOG_MAX_BYTES = 5 * 1024 * 1024
-HISTORY_PER_PROFILE = 50
+HISTORY_PER_PROFILE = 300
 
 # Always excluded, never shown to the user: macOS and NAS system files
 BUILTIN_EXCLUDES = [
@@ -43,6 +50,7 @@ def new_profile():
         "retention_days": 30,
         "excludes": list(DEFAULT_EXCLUDES),
         "include_nas_trash": True,
+        "schedule": sched.default_schedule(),
     }
 
 
@@ -69,19 +77,23 @@ class Store:
         data = _read_json(PROFILES_FILE, {})
         self.language = data.get("language", "auto")
         self.last_profile = data.get("last_profile")
+        self.dismissed = data.get("dismissed", {})     # banner problems the user dismissed
         self.profiles = []
         for raw in data.get("profiles", []):
             p = new_profile()
             p.update(raw)
+            # profiles saved by 1.0 have no schedule: they stay "manual only"
+            p["schedule"] = sched.normalized(raw.get("schedule"))
             # profiles saved by 1.0.0 listed the system files too: hide them now
             p["excludes"] = [x for x in p.get("excludes", []) if x not in _LEGACY_HIDDEN]
             self.profiles.append(p)
 
     def save(self):
         _write_json(PROFILES_FILE, {
-            "version": 1,
+            "version": 2,
             "language": self.language,
             "last_profile": self.last_profile,
+            "dismissed": self.dismissed,
             "profiles": self.profiles,
         })
 
@@ -115,6 +127,62 @@ def add_history(profile_id, entry):
     runs.append(entry)
     data[profile_id] = runs[-HISTORY_PER_PROFILE:]
     _write_json(HISTORY_FILE, data)
+
+
+def update_last_history(profile_id, changes):
+    data = _read_json(HISTORY_FILE, {})
+    runs = data.get(profile_id, [])
+    if runs:
+        runs[-1].update(changes)
+        _write_json(HISTORY_FILE, data)
+
+
+def all_history():
+    return _read_json(HISTORY_FILE, {})
+
+
+@contextlib.contextmanager
+def state_lock():
+    """Short lock around read-change-write of the scheduler state (GUI and agent share it)."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(STATE_FILE + ".lock", "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def read_state():
+    return _read_json(STATE_FILE, {})
+
+
+def write_state(state):
+    _write_json(STATE_FILE, state)
+
+
+def update_state(profile_id, fn):
+    """Run fn(state_of_profile) under the lock and save. Returns fn's result."""
+    with state_lock():
+        data = read_state()
+        st = data.setdefault(profile_id, {})
+        out = fn(st)
+        write_state(data)
+        return out
+
+
+def read_status():
+    return _read_json(STATUS_FILE, {})
+
+
+def write_status(status):
+    if status:
+        _write_json(STATUS_FILE, status)
+    else:
+        try:
+            os.remove(STATUS_FILE)
+        except OSError:
+            pass
 
 
 def remove_history(profile_id):

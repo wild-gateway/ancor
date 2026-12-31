@@ -58,7 +58,7 @@ cd "$ROOT"
 step "3/5 Building Ancor.app"
 "$BUILD/venv/bin/pyinstaller" --noconfirm --clean --windowed --name Ancor \
   --icon "$ROOT/resources/Ancor.icns" --osx-bundle-identifier com.wildgateway.ancor \
-  --add-binary "$BUILD/bin/rsync:ancor/bin" --add-data "$BUILD/bin/rsync-COPYING.txt:ancor/bin" \
+  --add-binary "$BUILD/bin/rsync:ancor/bin" --add-data "$BUILD/bin/rsync-COPYING.txt:ancor/bin" --add-data "$ROOT/ancor/icon-64.png:ancor" \
   --distpath "$BUILD/dist" --workpath "$BUILD/work" --specpath "$BUILD" "$ROOT/ancor_app.py"
 APP="$BUILD/dist/Ancor.app"
 PL="$APP/Contents/Info.plist"
@@ -66,6 +66,8 @@ plutil -replace CFBundleShortVersionString -string "$VERSION" "$PL"
 plutil -replace CFBundleVersion -string "$VERSION" "$PL"
 plutil -replace CFBundleDisplayName -string "Ancor" "$PL"
 plutil -replace LSMinimumSystemVersion -string "13.0" "$PL"
+# Ancor is drawn in light colours: keep the native parts (menus, lists, title bar) light too
+plutil -replace NSRequiresAquaSystemAppearance -bool YES "$PL"
 plutil -replace NSHumanReadableCopyright -string "MIT License — Wild Gateway. Includes rsync (GPLv3)." "$PL"
 
 # --- 4. Signing --------------------------------------------------------------

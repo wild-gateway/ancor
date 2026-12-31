@@ -14,8 +14,10 @@ Ancor copia una cartella (per esempio una cartella condivisa del tuo NAS) su un 
 - **Cestino di sicurezza.** I file cancellati o modificati all'origine non vanno persi. La copia vecchia finisce nella cartella `.ancor-trash` sul disco di backup e resta lì per 30 giorni, o per quanto decidi tu.
 - **Cestino del NAS incluso.** Vengono salvati anche i file cancellati per errore sul NAS, e puoi disattivarlo.
 - **Cartelle di rete.** Ancor collega da solo la cartella del NAS quando serve, con la password presa dal Portachiavi di macOS.
-- **Pausa, ripresa e stop**, e la volta dopo riparte da dove si era fermato.
-- **Avanzamento, cronologia e notifiche**, per sapere quando è stato fatto l'ultimo backup e com'è andato.
+- **Backup automatici** ogni giorno, nei giorni che scegli, ogni tot ore, una volta al mese o appena colleghi il disco. Se il Mac era in stop recupera al risveglio. Se il disco manca riprova ogni ora e ti avvisa.
+- **Ancor non deve restare aperto.** I backup pianificati li fa partire macOS, anche dopo un riavvio.
+- **Ferma quando vuoi.** Al giro successivo copia solo quello che manca.
+- **Statistiche, cronologia e notifiche.** Ultimo e prossimo backup, gli ultimi 30 giorni a colpo d'occhio, lo spazio rimasto su ogni disco e una notifica ogni volta che un backup non riesce o salta.
 - **Protezioni integrate.** Ancor non parte se l'origine sembra vuota mentre il backup è pieno, per esempio con un disco scollegato, e non scrive su un disco che non è collegato.
 - **Italiano e inglese**, secondo la lingua del Mac.
 
@@ -23,7 +25,7 @@ Il backup è una normale cartella, che apri dal Finder su qualunque Mac anche se
 
 ## Installazione
 
-1. Scarica **Ancor-1.0.0.dmg** dalla [pagina delle release](https://github.com/wild-gateway/ancor/releases).
+1. Scarica **Ancor-1.1.0.dmg** dalla [pagina delle release](https://github.com/wild-gateway/ancor/releases).
 2. Aprilo e trascina **Ancor** nella cartella **Applicazioni**.
 3. Apri Ancor da Applicazioni o da Spotlight.
 
